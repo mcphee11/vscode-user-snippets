@@ -5,7 +5,7 @@
 vim.keymap.set("n", "<leader>gc1", function()
   local html_template = [[
 <!DOCTYPE html>
-<!-- Created as an example by https://github.com/mcphee11 Version 5.1 -->
+<!-- Created as an example by https://github.com/mcphee11 Version 6.0 -->
 <html>
   <head>
     <meta name="robots" content="noindex" />
@@ -22,12 +22,13 @@ vim.keymap.set("n", "<leader>gc1", function()
     <!-- Genesys CSS https://spark.genesys.com/ In PROD set a version https://www.jsdelivr.com/package/npm/genesys-spark-components -->
     <link href="https://cdn.jsdelivr.net/npm/genesys-spark-components@4.268.0/dist/genesys-webcomponents/genesys-webcomponents.min.css" rel="stylesheet" />
     <script type="module" src="https://cdn.jsdelivr.net/npm/genesys-spark-components@4.268.0/dist/genesys-webcomponents/genesys-webcomponents.esm.min.js"></script>
-    <!-- Genesys SDK info https://mypurecloud.github.io/platform-client-sdk-javascript/  check for latest version -->
-    <script src="https://sdk-cdn.mypurecloud.com/javascript/261.0.0/purecloud-platform-client-v2.min.js"></script>
   </head>
   <body>
-    <script>
+    <script type="module">
       'use strict' //Enables strict mode is JavaScript
+      import {GenesysPKCEClient} from 'https://mcphee11.github.io/genesys-cloud-js-sdk/v0.1.1/min/client.min.js'
+      import {getUsersMe} from 'https://mcphee11.github.io/genesys-cloud-js-sdk/v0.1.1/min/users.min.js'
+
       let url = new URL(document.location.href)
       let gc_region = url.searchParams.get('gc_region')
       let gc_clientId = url.searchParams.get('gc_clientId')
@@ -38,29 +39,28 @@ vim.keymap.set("n", "<leader>gc1", function()
       gc_clientId ? sessionStorage.setItem('gc_clientId', gc_clientId) : gc_clientId = sessionStorage.getItem('gc_clientId')
       gc_redirectUrl ? sessionStorage.setItem('gc_redirectUrl', gc_redirectUrl) : gc_redirectUrl = sessionStorage.getItem('gc_redirectUrl')
 
-      let platformClient = require('platformClient')
-      const client = platformClient.ApiClient.instance
-      const uapi = new platformClient.UsersApi()
-
-      async function start() {
         try {
-          client.setEnvironment(gc_region)
-          client.setPersistSettings(true, '_mm_')
-          client.updateAuthPopupConfiguration({usePopup: true})
-
-          console.log('%cLogging in to Genesys Cloud', 'color: green')
-          await client.loginPKCEGrant(gc_clientId, gc_redirectUrl, {})
-
-          //GET Current UserId
-          let user = await uapi.getUsersMe({})
+          const c = new GenesysPKCEClient({
+            region: gc_region,
+            clientId: gc_clientId,
+            redirectUri: gc_redirectUrl,
+            storageType: 'local',
+          });
+          // Only pop login when no valid cached token is present
+          if (!c.hasValidSession()) {
+            console.log('%cLogging in to Genesys Cloud', 'color: green')
+            await c.loginPopup({redirectUri: gc_redirectUrl})
+          } else {
+            console.log('%cAlready Logged into Genesys Cloud', 'color: green')
+          }
+          const user = await getUsersMe(c)
           console.log(user)
 
           //Enter in starting code.
+
         } catch (err) {
           console.log('Error: ', err)
         }
-      } //End of start() function
-      window.addEventListener('DOMContentLoaded', start)
     </script>
   </body>
 </html>
@@ -73,7 +73,7 @@ end, { desc = "Genesys Cloud Basic" })
 vim.keymap.set("n", "<leader>gc2", function()
   local html_template = [[
 <!DOCTYPE html>
-<!-- Created as an example by https://github.com/mcphee11 Version 5.1 -->
+<!-- Created as an example by https://github.com/mcphee11 Version 6.0 -->
 <html>
   <head>
     <meta name="robots" content="noindex" />
@@ -90,12 +90,14 @@ vim.keymap.set("n", "<leader>gc2", function()
     <!-- Genesys CSS https://spark.genesys.com/ In PROD set a version https://www.jsdelivr.com/package/npm/genesys-spark-components -->
     <link href="https://cdn.jsdelivr.net/npm/genesys-spark-components@4.268.0/dist/genesys-webcomponents/genesys-webcomponents.min.css" rel="stylesheet" />
     <script type="module" src="https://cdn.jsdelivr.net/npm/genesys-spark-components@4.268.0/dist/genesys-webcomponents/genesys-webcomponents.esm.min.js"></script>
-    <!-- Genesys SDK info https://mypurecloud.github.io/platform-client-sdk-javascript/  check for latest version -->
-    <script src="https://sdk-cdn.mypurecloud.com/javascript/261.0.0/purecloud-platform-client-v2.min.js"></script>
   </head>
   <body>
-    <script>
+    <script type="module">
       'use strict' //Enables strict mode is JavaScript
+      import {GenesysPKCEClient} from 'https://mcphee11.github.io/genesys-cloud-js-sdk/v0.1.1/min/client.min.js'
+      import {getUsersMe} from 'https://mcphee11.github.io/genesys-cloud-js-sdk/v0.1.1/min/users.min.js'
+      import {postNotificationsChannels, postNotificationsChannelSubscriptions} from 'https://mcphee11.github.io/genesys-cloud-js-sdk/v0.1.1/min/notifications.min.js'
+
       let url = new URL(document.location.href)
       let gc_region = url.searchParams.get('gc_region')
       let gc_clientId = url.searchParams.get('gc_clientId')
@@ -109,28 +111,27 @@ vim.keymap.set("n", "<leader>gc2", function()
       gc_redirectUrl ? sessionStorage.setItem('gc_redirectUrl', gc_redirectUrl) : (gc_redirectUrl = sessionStorage.getItem('gc_redirectUrl'))
       gc_conversationId ? sessionStorage.setItem('gc_conversationId', gc_conversationId) : (gc_conversationId = sessionStorage.getItem('gc_conversationId'))
 
-      let platformClient = require('platformClient')
-      const client = platformClient.ApiClient.instance
-      const uapi = new platformClient.UsersApi()
-      const napi = new platformClient.NotificationsApi()
-      const capi = new platformClient.ConversationsApi()
-
-      async function start() {
         try {
-          client.setEnvironment(gc_region)
-          client.setPersistSettings(true, '_mm_')
-          client.updateAuthPopupConfiguration({usePopup: true})
-
-          console.log('%cLogging in to Genesys Cloud', 'color: green')
-          await client.loginPKCEGrant(gc_clientId, gc_redirectUrl, {})
-
+          const c = new GenesysPKCEClient({
+            region: gc_region,
+            clientId: gc_clientId,
+            redirectUri: gc_redirectUrl,
+            storageType: 'local',
+          });
+          // Only pop login when no valid cached token is present
+          if (!c.hasValidSession()) {
+            console.log('%cLogging in to Genesys Cloud', 'color: green')
+            await c.loginPopup({redirectUri: gc_redirectUrl})
+          } else {
+            console.log('%cAlready Logged into Genesys Cloud', 'color: green')
+          }
           //GET Current UserId
-          let user = await uapi.getUsersMe({})
+          const user = await getUsersMe(c)
           console.log(user)
           userId = user.id
 
           for (let counter = 0; counter < 3; counter++) {
-            let wss = await createWss()
+            let wss = await createWss(c)
             if (wss) {
               break
             }
@@ -140,9 +141,8 @@ vim.keymap.set("n", "<leader>gc2", function()
         } catch (err) {
           console.log('Error: ', err)
         }
-      } //End of start() function
 
-      async function createWss() {
+      async function createWss(c) {
           try {
             //Need to store wss as only can have 15 per agent. Also bad practice to create multiply
             if (sessionStorage.getItem('gc_channelid')) {
@@ -151,15 +151,15 @@ vim.keymap.set("n", "<leader>gc2", function()
 
               let callsTopic = `v2.users.${userId}.conversations.calls`
               // prettier-ignore
-              await napi.postNotificationsChannelSubscriptions(channelid, [{id: callsTopic}])
+              await postNotificationsChannelSubscriptions(c, channelid, [{id: callsTopic}])
               console.log(`%cSubscribed to topic ${callsTopic}`, 'color: green')
             } else {
-              let channel = await napi.postNotificationsChannels()
+              let channel = await postNotificationsChannels(c)
               console.log('Created Notification Channel: ', channel)
 
               let callsTopic = `v2.users.${userId}.conversations.calls`
               // prettier-ignore
-              await napi.postNotificationsChannelSubscriptions(channel.id, [{id: callsTopic}])
+              await postNotificationsChannelSubscriptions(c, channel.id, [{id: callsTopic}])
               console.log(`Subscribed to topic ${callsTopic}`)
               sessionStorage.setItem('gc_channelid', channel.id)
             }
@@ -197,7 +197,6 @@ vim.keymap.set("n", "<leader>gc2", function()
           }
           return true
         }
-      window.addEventListener('DOMContentLoaded', start)
     </script>
   </body>
 </html>
@@ -210,7 +209,7 @@ end, { desc = "Genesys Cloud Advanced" })
 vim.keymap.set("n", "<leader>gc3", function()
   local html_template = [[
 <!DOCTYPE html>
-<!-- Created as an example by https://github.com/mcphee11 Version 5.1 -->
+<!-- Created as an example by https://github.com/mcphee11 Version 6.0 -->
 <html>
   <head>
     <meta name="robots" content="noindex" />
@@ -227,8 +226,6 @@ vim.keymap.set("n", "<leader>gc3", function()
     <!-- Genesys CSS https://spark.genesys.com/ In PROD set a version https://www.jsdelivr.com/package/npm/genesys-spark-components -->
     <link href="https://cdn.jsdelivr.net/npm/genesys-spark-components@4.268.0/dist/genesys-webcomponents/genesys-webcomponents.min.css" rel="stylesheet" />
     <script type="module" src="https://cdn.jsdelivr.net/npm/genesys-spark-components@4.268.0/dist/genesys-webcomponents/genesys-webcomponents.esm.min.js"></script>
-    <!-- Genesys SDK info https://mypurecloud.github.io/platform-client-sdk-javascript/  check for latest version -->
-    <script src="https://sdk-cdn.mypurecloud.com/javascript/261.0.0/purecloud-platform-client-v2.min.js"></script>
     <script src="https://sdk-cdn.mypurecloud.com/client-apps/2.6.7/purecloud-client-app-sdk.js"></script>
   </head>
   <body>
@@ -251,19 +248,22 @@ vim.keymap.set("n", "<leader>gc3", function()
         </gux-listbox>
       </gux-dropdown>
       <gux-datepicker id="datepicker" style="padding: 8px" mode="range" value="" number-of-months="2"></gux-datepicker>
-      <gux-button style="padding: 8px" accent="secondary" onclick="thisMonth()">This Month</gux-button>
-      <gux-button style="padding: 8px" accent="secondary" onclick="last30days()">Last 30 Days</gux-button>
-      <gux-button style="padding: 8px" accent="primary" onclick="getData()">Search</gux-button>
-      <gux-button style="padding: 8px" accent="secondary" onclick="clearData()">Clear</gux-button>
-      <gux-button id="download" style="padding: 8px; display: none" accent="ghost" onclick="buildCsv()">Download</gux-button>
+      <gux-button style="padding: 8px" accent="secondary" id="thisMonth">This Month</gux-button>
+      <gux-button style="padding: 8px" accent="secondary" id="last30days">Last 30 Days</gux-button>
+      <gux-button style="padding: 8px" accent="primary" id="getData">Search</gux-button>
+      <gux-button style="padding: 8px" accent="secondary" id="clearData">Clear</gux-button>
+      <gux-button id="download" style="padding: 8px; display: none" accent="ghost">Download</gux-button>
     </div>
     <div></div>
     <div id="spinner" style="justify-self: center; padding: 8px; display: none">
       <gux-radial-loading id="loading" class="loading" screenreader-text="Loading..."></gux-radial-loading>
     </div>
     <div id="tableLocation" style="padding: 8px"></div>
-    <script>
+    <script type="module">
       'use strict' //Enables strict mode is JavaScript
+      import {GenesysPKCEClient} from 'https://mcphee11.github.io/genesys-cloud-js-sdk/v0.1.1/min/client.min.js'
+      import {postAnalyticsConversationsDetailsQuery} from 'https://mcphee11.github.io/genesys-cloud-js-sdk/v0.1.1/min/analytics.min.js'
+
       let url = new URL(document.location.href)
       let gc_region = url.searchParams.get('gc_region')
       let gc_clientId = url.searchParams.get('gc_clientId')
@@ -275,31 +275,38 @@ vim.keymap.set("n", "<leader>gc3", function()
       gc_clientId ? sessionStorage.setItem('gc_clientId', gc_clientId) : gc_clientId = sessionStorage.getItem('gc_clientId')
       gc_redirectUrl ? sessionStorage.setItem('gc_redirectUrl', gc_redirectUrl) : gc_redirectUrl = sessionStorage.getItem('gc_redirectUrl')
 
-      let platformClient = require('platformClient')
-      const client = platformClient.ApiClient.instance
-      const capi = new platformClient.ConversationsApi()
-
       // Configure Client App
       const ClientApp = window.purecloud.apps.ClientApp
       const myClientApp = new ClientApp({
         pcEnvironment: gc_region,
       })
 
-      async function start() {
         try {
-          client.setEnvironment(gc_region)
-          client.setPersistSettings(true, '_mm_')
-          client.updateAuthPopupConfiguration({usePopup: true})
-
-          console.log('%cLogging in to Genesys Cloud', 'color: green')
-          await client.loginPKCEGrant(gc_clientId, gc_redirectUrl, {})
+          const c = new GenesysPKCEClient({
+            region: gc_region,
+            clientId: gc_clientId,
+            redirectUri: gc_redirectUrl,
+            storageType: 'local',
+          });
+          // Only pop login when no valid cached token is present
+          if (!c.hasValidSession()) {
+            console.log('%cLogging in to Genesys Cloud', 'color: green')
+            await c.loginPopup({redirectUri: gc_redirectUrl})
+          } else {
+            console.log('%cAlready Logged into Genesys Cloud', 'color: green')
+          }
           getUTCOffset()
           thisMonth()
-          // getData() // Uncomment this line to get data on load
+          // getData(c) // Uncomment this line to get data on load
+
+          document.getElementById('thisMonth').addEventListener('click', thisMonth)
+          document.getElementById('last30days').addEventListener('click', last30days)
+          document.getElementById('getData').addEventListener('click', function () {getData(c)})
+          document.getElementById('clearData').addEventListener('click', clearData)
+          document.getElementById('download').addEventListener('click', buildCsv)
         } catch (err) {
           console.log('Error: ', err)
         }
-      }
 
       function last30days() {
         let today = new Date()
@@ -412,7 +419,7 @@ vim.keymap.set("n", "<leader>gc3", function()
         }
       }
 
-      async function getData() {
+      async function getData(c) {
         console.log('%cGetting data', 'color: green')
         csvRows = []
         document.getElementById('tableLocation').innerHTML = ''
@@ -420,12 +427,12 @@ vim.keymap.set("n", "<leader>gc3", function()
         // TODO: ENTER IN YOUR CODE HERE (EXAMPLE WITH PAGINATION)
         let pageNumber = 1
         try {
-          const conversations = await getConversations(pageNumber)
+          const conversations = await getConversations(c, pageNumber)
           console.log('Conversations page1: ', conversations)
           if (conversations.totalHits > 100) {
             while (pageNumber < Math.ceil(conversations.totalHits / 100)) {
               pageNumber++
-              const nextConversations = await getConversations(pageNumber)
+              const nextConversations = await getConversations(c, pageNumber)
               conversations.conversations = conversations.conversations.concat(nextConversations.conversations)
             }
           }
@@ -452,10 +459,10 @@ vim.keymap.set("n", "<leader>gc3", function()
         }
       }
 
-      async function getConversations(pageNumber) {
+      async function getConversations(c, pageNumber) {
         // TODO: your query
         // ------------- EXAMPLE ------------------
-        let conversations = await capi.postAnalyticsConversationsDetailsQuery({
+        let conversations = await postAnalyticsConversationsDetailsQuery(c, {
           // prettier-ignore
           interval: `${document.getElementById('datepicker').value.split('/')[0]}T00:00:00${document.getElementById('timeZone').value}/${document.getElementById('datepicker').value.split('/')[1]}T23:59:59${document.getElementById('timeZone').value}`,
           paging: {
@@ -478,7 +485,6 @@ vim.keymap.set("n", "<leader>gc3", function()
         // ------------- EXAMPLE ------------------
         return conversations
       }
-      window.addEventListener('DOMContentLoaded', start)
     </script>
   </body>
 </html>
